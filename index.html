@@ -125,6 +125,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ring-lbl{background:var(--ink);color:#fff;font:600 11px Inter,sans-serif;border-radius:8px;padding:3px 7px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)}
 .leaflet-tooltip.tt{background:var(--ink);color:#fff;border:0;border-radius:8px;font:600 12px Inter,sans-serif;padding:5px 8px;box-shadow:0 4px 10px rgba(0,0,0,.2)}
 .leaflet-tooltip.tt::before{display:none}
+.osm{filter:saturate(.7) contrast(.95) brightness(1.03)}
 .leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.75)!important}
 .leaflet-bottom.leaflet-right{bottom:auto;top:calc(176px + env(safe-area-inset-top))}
 @media (min-width:900px){
@@ -212,10 +213,10 @@ const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 // ===== Carte =====
 const map = L.map('map',{zoomControl:false, attributionControl:true}).setView([HOME.lat,HOME.lng],15);
 L.control.zoom({position:'bottomright'}).addTo(map);
-const plan = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap · © CARTO'}).addTo(map);
+const plan = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'osm',attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const sat = L.layerGroup([
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagerie © Esri'}),
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd'})
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})
 ]);
 const setLayer = s=>{ if(s){map.removeLayer(plan);sat.addTo(map);} else {map.removeLayer(sat);plan.addTo(map);} bPlan.classList.toggle('on',!s); bSat.classList.toggle('on',s); };
 bPlan.onclick=()=>setLayer(false); bSat.onclick=()=>setLayer(true);
