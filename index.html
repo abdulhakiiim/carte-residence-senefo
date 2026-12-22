@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Résidence Ba · Carte des institutions</title>
+<meta name="description" content="Carte interactive des institutions à démarcher autour de la résidence, à Senefo, Saint-Louis. Réalisée par Kanzu Digital.">
+<meta name="theme-color" content="#0f1f1a">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--g:#1D9E75;--g2:#147a5a;--ink:#0f1f1a;--mut:#5d6b66;--line:#e3ebe7;--bg:#fff;--todo:#8a9591;--visit:#f08c2a;--part:#1D9E75;--shadow:0 10px 30px rgba(15,31,26,.18)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#e9efec;overflow:hidden}
+#map{position:fixed;inset:0;background:#dfe7e3}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* En-tête */
+.top{position:fixed;z-index:1000;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.brand{pointer-events:auto;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-radius:18px;box-shadow:var(--shadow);padding:14px 16px 12px;flex:1;max-width:440px}
+.brand .k{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-bottom:6px}
+.brand .k b{color:var(--g);font-weight:700}
+.brand .k svg{width:18px;height:18px}
+.brand h1{font:700 21px/1.1 'Space Grotesk',sans-serif;margin:0 0 3px;letter-spacing:-.2px}
+.brand p{margin:0;color:var(--mut);font-size:13px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.stat{background:#f1f6f4;border-radius:10px;padding:6px 8px;font-size:11px;line-height:1.25;color:var(--mut)}
+.stat b{display:block;font:700 18px/1 'Space Grotesk',sans-serif;color:var(--ink)}
+.stat.hl{background:var(--g);color:#d9f3ea}.stat.hl b{color:#fff}
+.layers{pointer-events:auto;display:flex;flex-direction:column;gap:6px}
+.lbtn{width:48px;height:48px;border:0;border-radius:14px;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center;font-size:10px;font-weight:600;color:var(--mut);padding:0}
+.lbtn svg{width:20px;height:20px;margin-bottom:-6px}
+.lbtn.on{background:var(--ink);color:#fff}
+.lbtn:focus-visible,.chip:focus-visible,.row:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Carte"></div>
+
+<div class="top">
+  <div class="brand">
+    <div class="k"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#1D9E75"/><path d="M12 9h4v22h-4z M16 20l11-11h5L20 21l12 10h-5z" fill="#fff"/></svg><span><b>Kanzu Digital</b> · Carte de prospection</span></div>
+    <h1>Résidence Ba · Senefo</h1>
+    <p>Institutions à démarcher pour loger leurs cadres en mission</p>
+    <div class="stats" id="stats"></div>
+  </div>
+  <div class="layers">
+    <button class="lbtn on" id="bPlan" aria-label="Vue plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>Plan</button>
+    <button class="lbtn" id="bSat" aria-label="Vue satellite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Satellite</button>
+    <button class="lbtn" id="bHome" aria-label="Recentrer sur la résidence"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Centrer</button>
+  </div>
+</div>
+
+<style>
+/* Panneau bas */
+.sheet{position:fixed;z-index:1000;left:0;right:0;bottom:0;padding:0 12px calc(12px + env(safe-area-inset-bottom));pointer-events:none}
+.bar{pointer-events:auto;background:rgba(255,255,255,.97);backdrop-filter:blur(10px);border-radius:18px;box-shadow:var(--shadow);max-width:560px;margin:0 auto;overflow:hidden}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:12px 12px 8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:500;display:flex;align-items:center;gap:6px;min-height:38px}
+.chip i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.legend{display:flex;gap:14px;padding:2px 14px 10px;font-size:12px;color:var(--mut);align-items:center;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:50%}
+.legend .tog{margin-left:auto;border:0;background:#f1f6f4;border-radius:10px;padding:8px 12px;font-weight:600;font-size:12px;color:var(--ink);min-height:36px}
+.list{max-height:0;overflow:auto;transition:max-height .3s ease;border-top:1px solid transparent}
+.list.open{max-height:42vh;border-top-color:var(--line)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;width:100%;text-align:left}
+.row:last-child{border-bottom:0}
+.row .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff}
+.row .ic svg{width:18px;height:18px}
+.row b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row small{color:var(--mut);font-size:12px}
+.row .d{margin-left:auto;font:600 13px 'Space Grotesk',sans-serif;white-space:nowrap}
+.foot{font-size:11px;color:var(--mut);padding:8px 14px 10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+</style>
+<div class="sheet">
+  <div class="bar">
+    <div class="chips" id="chips" role="toolbar" aria-label="Filtrer par type"></div>
+    <div class="legend">
+      <span><i style="background:var(--todo)"></i>À contacter</span>
+      <span><i style="background:var(--visit)"></i>Visitée</span>
+      <span><i style="background:var(--part)"></i>Partenaire</span>
+      <button class="tog" id="tog" aria-expanded="false">Voir la liste</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="foot"><span>Carte tenue à jour chaque mois par Kanzu Digital · 76 308 39 20</span><span id="maj"></span></div>
+  </div>
+</div>
+
+<style>
+/* Fiche */
+.card{position:fixed;z-index:1100;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:#fff;border-radius:20px;box-shadow:0 20px 50px rgba(15,31,26,.28);padding:18px;transform:translateY(130%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.card.show{transform:none}
+.card .x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:12px;background:#f1f6f4;font-size:20px;line-height:1}
+.card .cat{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--mut)}
+.card .cat .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff}
+.card .cat .ic svg{width:16px;height:16px}
+.card h2{font:700 20px/1.15 'Space Grotesk',sans-serif;margin:10px 44px 12px 0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.grid div{background:#f5f8f7;border-radius:12px;padding:9px 10px}
+.grid small{display:block;font-size:11px;color:var(--mut)}
+.grid b{font:600 15px 'Space Grotesk',sans-serif}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.acts{display:flex;gap:8px}
+.acts a{flex:1;text-align:center;text-decoration:none;border-radius:12px;padding:12px;font-weight:600;font-size:14px;min-height:44px}
+.go{background:var(--g);color:#fff}.go:hover{background:var(--g2)}
+.note{font-size:13px;color:var(--mut);margin:0 0 14px}
+
+/* Repères */
+.pin{position:relative;width:38px;height:46px;filter:drop-shadow(0 4px 6px rgba(15,31,26,.35))}
+.pin .h{position:absolute;left:0;top:0;width:38px;height:38px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);border:3px solid #fff}
+.pin svg{position:absolute;left:10px;top:9px;width:18px;height:18px;color:#fff}
+.pin .st{position:absolute;right:-3px;top:-3px;width:14px;height:14px;border-radius:50%;border:2.5px solid #fff}
+.home{position:relative;width:56px;height:56px}
+.home .core{position:absolute;inset:8px;border-radius:50%;background:var(--g);border:4px solid #fff;display:grid;place-items:center;box-shadow:0 6px 16px rgba(29,158,117,.55)}
+.home .core svg{width:20px;height:20px;color:#fff}
+.home .pulse{position:absolute;inset:0;border-radius:50%;background:rgba(29,158,117,.35);animation:pu 2.2s ease-out infinite}
+@keyframes pu{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.ring-lbl{background:var(--ink);color:#fff;font:600 11px Inter,sans-serif;border-radius:8px;padding:3px 7px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.leaflet-tooltip.tt{background:var(--ink);color:#fff;border:0;border-radius:8px;font:600 12px Inter,sans-serif;padding:5px 8px;box-shadow:0 4px 10px rgba(0,0,0,.2)}
+.leaflet-tooltip.tt::before{display:none}
+.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.75)!important}
+.leaflet-bottom.leaflet-right{bottom:auto;top:calc(176px + env(safe-area-inset-top))}
+@media (min-width:900px){
+ .sheet{left:auto;right:16px;bottom:16px;width:400px;padding:0}
+ .bar{max-width:none}
+ .list.open{max-height:50vh}
+ .card{left:16px;right:auto;bottom:16px;width:400px;margin:0}
+ .top{left:16px;right:16px}
+ .leaflet-bottom.leaflet-right{top:16px;bottom:auto}
+}
+</style>
+<div class="card" id="card" role="dialog" aria-modal="false" aria-labelledby="cName">
+  <button class="x" id="cx" aria-label="Fermer">×</button>
+  <div class="cat" id="cCat"></div>
+  <h2 id="cName"></h2>
+  <div class="grid">
+    <div><small>Distance</small><b id="cDist"></b></div>
+    <div><small>À pied</small><b id="cWalk"></b></div>
+    <div><small>Priorité</small><b id="cPrio"></b></div>
+  </div>
+  <p class="note" id="cNote"></p>
+  <div class="acts"><a class="go" id="cGo" target="_blank" rel="noopener">Itinéraire depuis la résidence</a></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ===== Données : statut à mettre à jour après chaque démarche (todo / visit / part) =====
+const MAJ = '22 décembre 2026';
+const HOME = {name:'Résidence de M. Youssouphe Ba', lat:16.0247784, lng:-16.4861679};
+const CATS = {
+  bank:{label:'Banques et finance', color:'#2f6fdb', svg:'<path d="M3 9 12 4l9 5v2H3zM5 12h2v6H5zm4 0h2v6H9zm4 0h2v6h-2zm4 0h2v6h-2zM3 19h18v2H3z" fill="currentColor"/>'},
+  ngo:{label:'ONG et international', color:'#c2417a', svg:'<path d="M12 21s-7-4.4-9.3-8.6C1 9.2 2.8 5.5 6.3 5.5c2 0 3.3 1.1 4 2.2.7-1.1 2-2.2 4-2.2 3.5 0 5.3 3.7 3.6 6.9C19 16.6 12 21 12 21z" fill="currentColor"/>'},
+  gov:{label:'État et collectivités', color:'#6b4fd8', svg:'<path d="M5 3h2v18H5zM7 4h11l-2 4 2 4H7z" fill="currentColor"/>'},
+  big:{label:'Grands comptes', color:'#d8892b', svg:'<path d="M12 3 1 9l11 6 9-4.9V17h2V9zM5 13.2V17c0 1.7 3.1 3.5 7 3.5s7-1.8 7-3.5v-3.8l-7 3.8z" fill="currentColor"/>'},
+  health:{label:'Santé', color:'#d64545', svg:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/>'}
+};
+const ST = {todo:['À contacter','#8a9591','#eef1f0'], visit:['Visitée','#f08c2a','#fdf0e3'], part:['Partenaire','#1D9E75','#e3f5ee']};
+const P = [
+ ['BHS, agence Saint-Louis','bank',16.025660,-16.486568,1,'todo','Voisine directe : point de départ des démarches.'],
+ ['Plan Sénégal','ngo',16.021002,-16.489761,1,'todo','ONG internationale : missions régulières de son siège.'],
+ ['ONG Espoir pour la Santé','ngo',16.026801,-16.489173,2,'todo',''],
+ ['Projet Fish For Life','ngo',16.022104,-16.490249,2,'todo','Projet de coopération : experts de passage.'],
+ ['Direction régionale SDE','gov',16.025925,-16.488928,2,'todo','Techniciens et auditeurs en déplacement.'],
+ ['Banque Atlantique','bank',16.023345,-16.490751,2,'todo',''],
+ ['NSIA Vie Assurances','bank',16.024601,-16.489970,3,'todo',''],
+ ['Société Générale','bank',16.024233,-16.493995,2,'todo',''],
+ ['CBAO, agence Sor','bank',16.024376,-16.498606,2,'todo',''],
+ ['Orabank, agence Sor','bank',16.025092,-16.498481,3,'todo',''],
+ ['Maison de la Gare','ngo',16.023822,-16.492575,3,'todo','Accueille des bénévoles étrangers : séjours longs.'],
+ ['Inspection d\'académie','gov',16.031245,-16.491190,2,'todo','Missions d\'inspection et formations.'],
+ ['Contrôle régional des finances','gov',16.032024,-16.489525,2,'todo','Missions de contrôle venues de Dakar.'],
+ ['Cadastre, Impôts et Domaines','gov',16.032217,-16.489313,3,'todo',''],
+ ['Direction régionale de l\'environnement','gov',16.028696,-16.495740,3,'todo',''],
+ ['GRET, antenne de Saint-Louis','ngo',16.026409,-16.479919,1,'todo','ONG internationale : missions de Dakar et de France.'],
+ ['ARD Saint-Louis','gov',16.026382,-16.480082,1,'todo','Agence régionale de développement : partenaires et bailleurs.'],
+ ['BNDE','bank',16.026315,-16.479336,3,'todo',''],
+ ['BCEAO, agence auxiliaire','bank',16.027361,-16.475029,1,'todo','Missions d\'inspection et de supervision bancaire.'],
+ ['ENDA Énergie','ngo',16.034409,-16.470617,2,'todo',''],
+ ['PINORD','ngo',16.036653,-16.468046,3,'todo','Plateforme paysanne : partenaires de projets.'],
+ ['Centre de recherches agricoles (ISRA)','big',16.014564,-16.488020,1,'todo','Chercheurs et consultants en mission.'],
+ ['Gouvernance de Saint-Louis','gov',16.025640,-16.504299,1,'todo','Délégations officielles et missions de l\'État.'],
+ ['Conseil régional','gov',16.024885,-16.503802,2,'todo',''],
+ ['Préfecture de Saint-Louis','gov',16.025332,-16.504028,3,'todo',''],
+ ['Mairie de Saint-Louis','gov',16.028153,-16.504861,2,'todo','Jumelages et coopération décentralisée.'],
+ ['Chambre de commerce','gov',16.026972,-16.505471,2,'todo','Missions économiques et foires.'],
+ ['Banque Islamique du Sénégal','bank',16.026240,-16.505551,2,'todo',''],
+ ['Ecobank, île','bank',16.026478,-16.505143,3,'todo',''],
+ ['BICIS, île','bank',16.027285,-16.505196,3,'todo',''],
+ ['Hôpital régional','health',16.022841,-16.505971,2,'todo','Médecins et équipes en rotation.'],
+ ['Région médicale','health',16.036273,-16.443086,2,'todo',''],
+ ['SAED, direction générale','big',16.048955,-16.432218,1,'todo','Grand compte : missions et consultants agricoles.'],
+ ['AfricaRice','big',16.041717,-16.433562,1,'todo','Centre de recherche international : chercheurs étrangers.'],
+ ['OLAC','big',16.050034,-16.430784,2,'todo',''],
+ ['Université Gaston Berger','big',16.063368,-16.423172,1,'todo','Enseignants invités, jurys et colloques.']
+].map(([name,cat,lat,lng,prio,st,note])=>({name,cat,lat,lng,prio,st,note}));
+
+const dist = (a,b)=>{const R=6371000,r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return R*Math.hypot(x,y)};
+P.forEach(p=>p.d=dist(HOME,p));
+P.sort((a,b)=>a.d-b.d);
+const fmtD = d=> d<1000 ? Math.round(d/10)*10+' m' : (d/1000).toFixed(1).replace('.',',')+' km';
+const fmtW = d=>{const m=Math.round(d*1.3/80);return m<60? Math.max(1,m)+' min' : Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ===== Carte =====
+const map = L.map('map',{zoomControl:false, attributionControl:true}).setView([HOME.lat,HOME.lng],15);
+L.control.zoom({position:'bottomright'}).addTo(map);
+const plan = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd',attribution:'© OpenStreetMap · © CARTO'}).addTo(map);
+const sat = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagerie © Esri'}),
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',{maxZoom:20,subdomains:'abcd'})
+]);
+const setLayer = s=>{ if(s){map.removeLayer(plan);sat.addTo(map);} else {map.removeLayer(sat);plan.addTo(map);} bPlan.classList.toggle('on',!s); bSat.classList.toggle('on',s); };
+bPlan.onclick=()=>setLayer(false); bSat.onclick=()=>setLayer(true);
+
+// Cercles de distance
+[[500,'500 m'],[1000,'1 km'],[2000,'2 km']].forEach(([r,t])=>{
+  L.circle([HOME.lat,HOME.lng],{radius:r,color:'#1D9E75',weight:1.5,opacity:.7,dashArray:'5 6',fillColor:'#1D9E75',fillOpacity:r===500?.07:0,interactive:false}).addTo(map);
+  const p = L.latLng(HOME.lat - r/111320*0.7071, HOME.lng + r/(111320*Math.cos(HOME.lat*Math.PI/180))*0.7071);
+  L.marker(p,{interactive:false,icon:L.divIcon({className:'',html:'<span class="ring-lbl">'+t+'</span>',iconSize:null,iconAnchor:[18,10]})}).addTo(map);
+});
+
+// Résidence
+const homeIcon = L.divIcon({className:'',iconSize:[56,56],iconAnchor:[28,28],html:'<div class="home"><div class="pulse"></div><div class="core"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" fill="currentColor"/></svg></div></div>'});
+L.marker([HOME.lat,HOME.lng],{icon:homeIcon,zIndexOffset:1000,keyboard:true,title:'La résidence'}).addTo(map).bindTooltip('La résidence',{className:'tt',direction:'top',offset:[0,-24],permanent:true});
+bHome.onclick=()=>map.flyTo([HOME.lat,HOME.lng],16,{duration:.8});
+
+// Repères
+const pinHTML = p=>{const c=CATS[p.cat];return '<div class="pin"><div class="h" style="background:'+c.color+'"></div><svg viewBox="0 0 24 24">'+c.svg+'</svg><i class="st" style="background:'+ST[p.st][1]+'"></i></div>'};
+let filter='all';
+P.forEach((p,i)=>{
+  p.m = L.marker([p.lat,p.lng],{title:p.name,keyboard:true,icon:L.divIcon({className:'',iconSize:[38,46],iconAnchor:[19,44],html:pinHTML(p)})})
+    .bindTooltip(esc(p.name),{className:'tt',direction:'top',offset:[0,-40]})
+    .on('click',()=>open(i));
+  p.m.addTo(map);
+});
+
+// Statistiques
+const near = P.filter(p=>p.d<=1000).length, part = P.filter(p=>p.st==='part').length;
+stats.innerHTML =
+  '<div class="stat hl"><b>'+P.length+'</b>institutions</div>'+
+  '<div class="stat"><b>'+near+'</b>à moins d\'1 km</div>'+
+  '<div class="stat"><b>'+fmtD(P[0].d)+'</b>la plus proche</div>'+
+  '<div class="stat"><b>'+part+'</b>partenaires</div>';
+maj.textContent = 'Mise à jour : '+MAJ;
+
+// Filtres
+const counts = Object.fromEntries(Object.keys(CATS).map(k=>[k,P.filter(p=>p.cat===k).length]));
+chips.innerHTML = '<button class="chip on" data-f="all">Toutes · '+P.length+'</button>' +
+  Object.entries(CATS).filter(([k])=>counts[k]).map(([k,c])=>'<button class="chip" data-f="'+k+'"><i style="background:'+c.color+'"></i>'+c.label+' · '+counts[k]+'</button>').join('');
+chips.onclick = e=>{
+  const b = e.target.closest('.chip'); if(!b) return;
+  filter = b.dataset.f;
+  chips.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));
+  const vis=[];
+  P.forEach(p=>{const ok = filter==='all'||p.cat===filter; if(ok){p.m.addTo(map);vis.push([p.lat,p.lng]);} else map.removeLayer(p.m);});
+  renderList();
+  if(vis.length){vis.push([HOME.lat,HOME.lng]); map.flyToBounds(vis,{padding:[60,60],maxZoom:16,duration:.8});}
+};
+
+// Liste
+const renderList = ()=>{
+  list.innerHTML = P.map((p,i)=>({p,i})).filter(({p})=>filter==='all'||p.cat===filter).map(({p,i})=>{
+    const c=CATS[p.cat], s=ST[p.st];
+    return '<button class="row" data-i="'+i+'"><span class="ic" style="background:'+c.color+'"><svg viewBox="0 0 24 24">'+c.svg+'</svg></span><span><b>'+esc(p.name)+'</b><small><span style="color:'+s[1]+'">●</span> '+s[0]+' · priorité '+p.prio+'</small></span><span class="d">'+fmtD(p.d)+'</span></button>';
+  }).join('');
+};
+renderList();
+list.onclick = e=>{const r=e.target.closest('.row'); if(r) open(+r.dataset.i);};
+tog.onclick = ()=>{const o=list.classList.toggle('open'); tog.setAttribute('aria-expanded',o); tog.textContent=o?'Masquer la liste':'Voir la liste';};
+
+// Fiche
+const open = i=>{
+  const p=P[i], c=CATS[p.cat], s=ST[p.st];
+  cCat.innerHTML = '<span class="ic" style="background:'+c.color+'"><svg viewBox="0 0 24 24">'+c.svg+'</svg></span>'+esc(c.label)+'<span class="pill" style="background:'+s[2]+';color:'+s[1]+';margin-left:auto;margin-right:44px">● '+s[0]+'</span>';
+  cName.textContent = p.name;
+  cDist.textContent = fmtD(p.d);
+  cWalk.textContent = p.d>2500 ? '—' : fmtW(p.d);
+  cPrio.textContent = p.prio===1?'Haute':p.prio===2?'Moyenne':'Normale';
+  cNote.textContent = p.note; cNote.style.display = p.note?'':'none';
+  cGo.href = 'https://www.google.com/maps/dir/?api=1&origin='+HOME.lat+','+HOME.lng+'&destination='+p.lat+','+p.lng+'&travelmode='+(p.d>2500?'driving':'walking');
+  list.classList.remove('open'); tog.setAttribute('aria-expanded',false); tog.textContent='Voir la liste';
+  card.classList.add('show');
+  map.flyTo([p.lat,p.lng],Math.max(map.getZoom(),16),{duration:.6});
+};
+cx.onclick = ()=>card.classList.remove('show');
+map.on('click',()=>card.classList.remove('show'));
+addEventListener('keydown',e=>{if(e.key==='Escape')card.classList.remove('show');});
+
+// Vue de départ : toutes les institutions proches
+map.fitBounds(P.filter(p=>p.d<2200).map(p=>[p.lat,p.lng]).concat([[HOME.lat,HOME.lng]]),{padding:[40,40]});
+}
+</script>
+</body>
+</html>
